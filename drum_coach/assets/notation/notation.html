@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="vexflow-min.js"></script>
+  <style>
+    html, body { margin:0; padding:0; background:#0b0f14; color:#e6edf3; }
+    #score { padding: 10px; }
+  </style>
+</head>
+<body>
+  <div id="score"></div>
+
+  <script>
+    const VF = Vex.Flow;
+
+    function buildStaveNote(n) {
+      // Single-line "snare"-style: use one percussion line.
+      // VexFlow percussion clef uses keys like "c/5".
+      const note = new VF.StaveNote({
+        clef: "percussion",
+        keys: ["c/5"],
+        duration: n.duration
+      });
+
+      // Accent
+      if (n.accent) {
+        note.addArticulation(0, new VF.Articulation("a>").setPosition(VF.Modifier.Position.ABOVE));
+      }
+
+      // Ghost: render lighter by style
+      if (n.ghost) {
+        note.setStyle({ fillStyle: "#7d8590", strokeStyle: "#7d8590" });
+      }
+
+      // Sticking annotation above
+      if (n.sticking && n.sticking.length) {
+        note.addModifier(0, new VF.Annotation(n.sticking)
+          .setPosition(VF.Modifier.Position.ABOVE)
+          .setFont("Arial", 12, "normal"));
+      }
+
+      // Flam: small grace note before the note
+      if (n.flam) {
+        const g = new VF.GraceNote({ keys: ["c/5"], duration: "16" });
+        g.setStyle({ fillStyle: "#7d8590", strokeStyle: "#7d8590" });
+        const gs = new VF.GraceNoteGroup([g], true);
+        note.addModifier(0, gs);
+      }
+
+      return note;
+    }
+
+    function renderNotation(payload) {
+      const div = document.getElementById("score");
+      div.innerHTML = "";
+
+      const width = Math.max(320, payload.width || 640);
+      const height = payload.height || 220;
+
+      const renderer = new VF.Renderer(div, VF.Renderer.Backends.SVG);
+      renderer.resize(width, height);
+
+      const ctx = renderer.getContext();
+      ctx.setFont("Arial", 10);
+
+      const stave = new VF.Stave(10, 40, width - 20);
+      stave.addClef("percussion").addTimeSignature(`${payload.beatsPerBar}/4`);
+      stave.setContext(ctx).draw();
+
+      const notes = payload.notes.map(buildStaveNote);
+
+      const voice = new VF.Voice({ num_beats: payload.beatsPerBar, beat_value: 4 });
+      voice.addTickables(notes);
+
+      // Beams (VexFlow decides based on durations)
+      const beams = VF.Beam.generateBeams(notes);
+
+      new VF.Formatter().joinVoices([voice]).format([voice], width - 60);
+      voice.draw(ctx, stave);
+      beams.forEach(b => b.setContext(ctx).draw());
+    }
+
+    window.renderNotation = renderNotation;
+  </script>
+</body>
+</html>
